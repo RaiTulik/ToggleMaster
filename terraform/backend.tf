@@ -3,8 +3,11 @@
 # use_lockfile grava um arquivo .tflock no proprio bucket (nao precisa de DynamoDB).
 terraform {
   backend "s3" {
+    bucket      = "fiap-aic-terraform-state"
     key          = "togglemaster/fase3/terraform.tfstate"
+    region       = "us-east-1"
     encrypt      = true
     use_lockfile = true
+    profile = "lab"
   }
 }

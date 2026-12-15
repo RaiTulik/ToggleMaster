@@ -529,3 +529,9 @@ Os códigos iniciais foram fornecidos pelos repositórios do desafio:
 
 Este repositório reúne e adapta esses códigos para a atividade.
 As alterações estão registradas no histórico Git.
+
+No local para ajudar a criar no profile lab ao invés de usar aws configure usar este comando:  nano ~/.aws/credentials
+
+Para subir para o aws academy:
+cp terraform.tfvars.example terraform.tfvars
+nano terraform.tfvars

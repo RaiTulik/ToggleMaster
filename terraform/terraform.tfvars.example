@@ -2,7 +2,7 @@
 region          = "us-east-1"
 cluster_name    = "togglemaster"
 lab_role_name   = "LabRole"
-gitops_repo_url = "https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git"
+gitops_repo_url = "https://github.com/marcelokayata/ToggleMaster.git"
 gitops_revision = "main"
 
 # Repositorio privado: use variaveis de ambiente em vez de arquivo:
