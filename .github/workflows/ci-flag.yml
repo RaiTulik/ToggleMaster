@@ -1,0 +1,177 @@
+# Pipeline de CI/CD do flag-service (Python).
+# PR: testa, lint, seguranca (SCA + SAST) e build/scan da imagem.
+# Push na main: tudo acima + push da imagem no ECR + atualizacao do GitOps.
+name: ci-flag
+
+on:
+  pull_request:
+    paths:
+      - "flag-service/**"
+      - ".github/workflows/ci-flag.yml"
+  push:
+    branches: [main]
+    paths:
+      - "flag-service/**"
+      - ".github/workflows/ci-flag.yml"
+
+# Permissao minima por padrao; so o job update-gitops pode escrever.
+permissions:
+  contents: read
+
+env:
+  SERVICE: flag-service
+  GITOPS_DIR: flag
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # Instala as dependencias e roda os testes unitarios (pytest).
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flag-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: flag-service/requirements.txt
+      - run: python -m pip install -r requirements.txt pytest==9.2.0
+      - run: python -m pytest -q
+
+  # Estilo e erros comuns (configuracao em .flake8).
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flag-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: python -m pip install flake8==7.5.0
+      - run: python -m flake8
+
+  # SCA (Trivy nas dependencias, falha em CRITICAL) e SAST (bandit, falha em
+  # HIGH com -lll, o maior nivel do bandit).
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: SCA - Trivy (dependencias)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: flag-service
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: SAST - bandit
+        working-directory: flag-service
+        run: |
+          python -m pip install bandit==1.9.4
+          bandit -r . -lll -x ./test_app.py
+
+  # Constroi a imagem, escaneia com Trivy (falha em CRITICAL) e, so no push
+  # na main, envia ao ECR com a tag v1.0.0-<sha7>.
+  docker:
+    runs-on: ubuntu-latest
+    needs: [build-test, lint, security]
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Definir tag
+        id: meta
+        run: echo "tag=v1.0.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build da imagem (local)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: flag-service
+          load: true
+          push: false
+          tags: togglemaster/${{ env.SERVICE }}:${{ steps.meta.outputs.tag }}
+      - name: Trivy - imagem
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: togglemaster/${{ env.SERVICE }}:${{ steps.meta.outputs.tag }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Credenciais AWS (AWS Academy)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: false
+      - name: Login no ECR
+        id: ecr
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Push da imagem para o ECR
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          IMAGE="${REGISTRY}/togglemaster/${SERVICE}:${TAG}"
+          docker tag "togglemaster/${SERVICE}:${TAG}" "$IMAGE"
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+  # Atualiza a linha image: de gitops/<svc>/deployment.yaml; o ArgoCD aplica.
+  # [skip ci] e o filtro de paths evitam loop de pipeline.
+  update-gitops:
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    concurrency:
+      group: gitops-update-flag
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Atualizar imagem no GitOps e enviar
+        env:
+          IMAGE: ${{ needs.docker.outputs.image }}
+          TAG: ${{ needs.docker.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILE="gitops/${GITOPS_DIR}/deployment.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          sed -i -E "s#^([[:space:]]*image:[[:space:]]*).*#\1${IMAGE}#" "$FILE"
+          if git diff --quiet -- "$FILE"; then
+            echo "Nada mudou em $FILE; nada a fazer."
+            exit 0
+          fi
+          git add "$FILE"
+          git commit -m "chore(gitops): ${GITOPS_DIR} ${TAG} [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push falhou (tentativa $i/5); refazendo rebase."
+            sleep $((i * 5))
+            git pull --rebase origin main
+          done
+          exit 1

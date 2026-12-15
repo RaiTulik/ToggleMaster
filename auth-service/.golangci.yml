@@ -1,0 +1,16 @@
+# Configuracao do golangci-lint (formato v2).
+# Usa o conjunto padrao de linters (errcheck, govet, ineffassign,
+# staticcheck, unused). O gosec roda no job de seguranca do CI.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  settings:
+    errcheck:
+      # Fechamentos em defer/encerramento ja existentes no codigo; ignorados
+      # para o lint passar sem refatorar o servico.
+      exclude-functions:
+        - (*database/sql.DB).Close

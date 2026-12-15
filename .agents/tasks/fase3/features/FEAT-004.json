@@ -1,0 +1,26 @@
+﻿{
+    "id":  "FEAT-004",
+    "type":  "docs",
+    "description":  "Documentacao da Fase 3 em pt-BR para iniciante, incluindo SAST didatico, testes, decisoes (segredos, SERVICE_API_KEY, subnets publicas e custo), riscos e atualizacao do README existente. Depende de FEAT-001 a FEAT-003 (nomes reais de arquivos, variaveis e Secrets).",
+    "status":  "completed",
+    "steps":  [
+                  "Reler terraform/variables.tf, terraform/outputs.tf, workflows, gitops/ e argocd/ para citar nomes exatos.",
+                  "Criar docs/fase3/README.md: ferramentas (Git, AWS CLI v2, Terraform \u003e= 1.10, kubectl, Helm opcional), credenciais do Academy (AWS Details, 3 valores, expiram, ~/.aws/credentials), criar bucket (terraform/scripts/criar-bucket-tfstate.ps1), backend.hcl, terraform init -backend-config, plan, apply (EKS ~15 min, o que fazer se o primeiro apply falhar), aws eks update-kubeconfig, o que o Terraform ja faz (tabelas nos 3 RDS, Secrets, ArgoCD, ingress), GitHub Secrets/Variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_REGION; como obter cada um; Settings \u003e Actions \u003e General \u003e Workflow permissions \u0027Read and write\u0027), primeiro CI e o placeholder de imagem, ArgoCD (senha inicial argocd-initial-admin-secret, port-forward svc/argocd-server), validar /evaluate pelo Ingress, validar que o CI falha em CRITICAL (opcional), terraform destroy (apagar Ingress/LoadBalancer antes), custos, riscos, lista de ajustes feitos e decisoes D1 a D4 com justificativas (inclui desvio: namespace criado pelo Terraform, 6a Application shared, kubernetes/ mantido como legado).",
+                  "Criar docs/fase3/seguranca-sast.md: SCA x SAST, como Trivy (fs e imagem), gosec e bandit funcionam, niveis de severidade e por que o gate e CRITICAL (Trivy) / HIGH (gosec, bandit), como instalar e rodar localmente no Windows (go install gosec, pip install bandit, trivy), como ler a saida e como tratar falso positivo.",
+                  "Criar docs/fase3/testes.md: como rodar os testes dos 5 servicos localmente e o que os novos testes cobrem.",
+                  "Atualizar README.md: substituir os trechos de kubectl apply/kubectl create secret e a frase de que IaC/GitOps nao existem por referencia a docs/fase3/README.md; manter o restante. Atualizar o .gitignore da raiz apenas se faltar algo.",
+                  "Conferir git status: apenas arquivos novos/alterados, nenhum commit novo (HEAD continua a2aa954)."
+              ],
+    "acceptance_criteria":  [
+                                "Toda a documentacao esta em portugues (pt-BR).",
+                                "Os comandos documentados coincidem com os arquivos reais (nomes de scripts, variaveis, Secrets, caminhos).",
+                                "README.md nao instrui mais kubectl apply manual nem criacao manual de Secrets como fluxo principal.",
+                                "Os pontos que o usuario precisa preencher estao listados (gitops_repo_url, bucket, GitHub Secrets/Variables)."
+                            ],
+    "verification":  [
+                         "git status --short (somente novos/alterados esperados) e git log -1 --oneline (a2aa954)",
+                         "Revisar manualmente cada comando de docs/fase3/README.md contra os arquivos do repo"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "ARQUIVOS (working tree, sem commit): NOVOS docs/fase3/README.md (guia iniciante: ferramentas, credenciais Academy, bucket com terraform/scripts/criar-bucket-tfstate.ps1, backend.hcl, terraform init -backend-config=backend.hcl/plan/apply, o que o Terraform ja faz, GitHub Secrets AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY/AWS_SESSION_TOKEN e Variable AWS_REGION, Workflow permissions Read and write, primeiro CI e placeholder, ArgoCD senha/port-forward, validar /evaluate, destroy, custos, riscos, ajustes, D1-D4 e desvios), docs/fase3/seguranca-sast.md (SCA x SAST, Trivy/gosec/bandit, gate CRITICAL/HIGH, uso local, falso positivo, exclusao gosec G703/G704 no ci-evaluation), docs/fase3/testes.md. ALTERADO: README.md (secao Secrets agora aponta Terraform + Job PostSync; removidos kubectl apply manual, criacao manual de Secrets e a frase de que IaC/GitOps nao existem; link para docs/fase3/README.md; comando update-kubeconfig usa --name togglemaster). .gitignore da raiz nao alterado (nada faltava). VERIFICACAO: git status mostra so arquivos novos/alterados e HEAD continua a2aa954 (sem commit). Comandos documentados foram conferidos manualmente contra terraform/variables.tf, outputs.tf, scripts, backend.hcl.example, terraform.tfvars.example e findings das FEAT-001 a 003. NAO VERIFICADO LOCALMENTE: execucao real dos comandos de terraform plan/apply, aws, ArgoCD, port-forward e do CI (sem credenciais AWS/cluster). Nao foi necessario instalar ferramentas nesta FEAT (so documentacao). Pontos para o usuario preencher: gitops_repo_url, nome do bucket em backend.hcl, 3 GitHub Secrets, Variable AWS_REGION, permissao Read and write."
+}

@@ -1,0 +1,4 @@
+# Copie para backend.hcl (ignorado pelo Git) e ajuste o nome do bucket.
+# O bucket e criado por scripts/criar-bucket-tfstate.ps1 (ou .sh).
+bucket = "togglemaster-tfstate-SEU-SUFIXO-UNICO"
+region = "us-east-1"

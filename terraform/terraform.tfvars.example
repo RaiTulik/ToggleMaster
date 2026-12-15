@@ -1,0 +1,10 @@
+# Copie para terraform.tfvars (ignorado pelo Git). Nao coloque senhas nem tokens aqui.
+region          = "us-east-1"
+cluster_name    = "togglemaster"
+lab_role_name   = "LabRole"
+gitops_repo_url = "https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git"
+gitops_revision = "main"
+
+# Repositorio privado: use variaveis de ambiente em vez de arquivo:
+#   $env:TF_VAR_gitops_repo_username = "..."
+#   $env:TF_VAR_gitops_repo_token    = "..."

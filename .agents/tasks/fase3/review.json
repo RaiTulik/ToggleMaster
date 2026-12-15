@@ -1,0 +1,41 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "severity": "low",
+      "file": "terraform/ (plan/apply)",
+      "issue": "Não verificado localmente (sem credenciais AWS/cluster): terraform plan/apply, existência do EKS 1.32 na conta Academy, permissões da LabRole para EKS/RDS/ElastiCache e comportamento real dos Jobs db-init, Helm e ArgoCD. Só fmt, init -backend=false e validate foram executados (OK).",
+      "fix": "Rodar 'terraform plan' e depois 'apply' conforme docs/fase3/README.md; se 'kubernetes_version' não existir no Academy, ajustar a variável."
+    },
+    {
+      "severity": "low",
+      "file": "terraform/providers.tf",
+      "issue": "Os providers kubernetes, helm e kubectl dependem de outputs do EKS (host e CA). No primeiro apply, o plan pode reclamar de provider sem host. Risco de ordem de criação, não confirmado sem plan.",
+      "fix": "Se ocorrer, rodar antes 'terraform apply -target=module.eks' (e módulos vpc) e depois 'terraform apply' completo. Deixar isso explícito na seção de troubleshooting da doc."
+    },
+    {
+      "severity": "low",
+      "file": ".github/workflows/ci-*.yml, gitops/*/deployment.yaml",
+      "issue": "Não verificados localmente: build de imagem Docker, Trivy da imagem, push no ECR e update-gitops reais (sem Docker nem credenciais). Os workflows só disparam em push na main, e o ArgoCD observa main, enquanto o trabalho está na branch Fase_ToggleMaster. Até o primeiro CI na main, as imagens do placeholder v1.0.0-inicial não existem no ECR (ImagePullBackOff), e o hook PostSync do auth só roda quando o auth ficar Healthy. Está documentado e se resolve sozinho depois do primeiro CI.",
+      "fix": "Após autorização do usuário, fazer merge/push do trabalho para main e conferir a execução dos 5 workflows. Se o Job PostSync passar do prazo, rodar 'argocd app sync auth-service'. Atualizar os 3 Secrets AWS_* do GitHub a cada sessão do Academy."
+    },
+    {
+      "severity": "low",
+      "file": ".github/workflows/ci-evaluation.yml",
+      "issue": "O gosec do evaluation-service roda com -exclude=G703,G704, o que reduz o escopo do SAST. É decisão do usuário (opção A), com justificativa em comentário e em docs/fase3/seguranca-sast.md. O auth-service roda sem exclusões. Só foi rodado localmente com a exclusão (0 achados).",
+      "fix": "Manter. Se o avaliador exigir SAST sem exclusões, remover a flag e tratar os 5 achados com validação de URL/caminho ou comentário #nosec justificado."
+    },
+    {
+      "severity": "low",
+      "file": "(ferramentas) actionlint/shellcheck, gitops/auth/bootstrap-service-key.yaml",
+      "issue": "O actionlint rodou sem shellcheck, então os scripts 'run:' não passaram por essa checagem. O Job PostSync teve só parse YAML e py_compile; o script nunca foi executado contra um auth ou uma API Kubernetes (reais ou falsos). O 'kubectl --dry-run' não cobriu esse arquivo.",
+      "fix": "Rodar o CI (actionlint com shellcheck) e validar o Job no cluster: 'kubectl -n togglemaster get secret evaluation-api-key' e 'kubectl logs job/bootstrap-service-key'."
+    },
+    {
+      "severity": "low",
+      "file": "terraform/ (tfstate)",
+      "issue": "O tfstate contém as senhas dos RDS e a MASTER_KEY (decisão D1, risco aceito). A mitigação (bucket versionado, SSE, bloqueio público e encrypt=true) depende de o usuário criar o bucket com terraform/scripts/criar-bucket-tfstate.* sem alterações; esses scripts não foram executados.",
+      "fix": "Usar o script de bucket fornecido e nunca versionar backend.hcl, terraform.tfvars nem *.tfstate (já cobertos por terraform/.gitignore)."
+    }
+  ]
+}

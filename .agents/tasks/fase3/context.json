@@ -1,0 +1,25 @@
+{
+  "project_type": "Monorepo de 5 microsservicos (auth-service Go, flag-service Python/Flask, targeting-service Python/Flask, evaluation-service Go, analytics-service Python/Flask) + manifestos K8s. Fase 3 adiciona terraform/, .github/workflows/, gitops/, argocd/, docs/fase3/.",
+  "language": "Go, Python 3.12, HCL (Terraform), YAML",
+  "build_system": "Go modules por servico (go.mod com 'go 1.21'; Dockerfile usa golang:1.26-bookworm, confirmar existencia); pip + requirements.txt por servico; Docker multi-stage. Terraform >= 1.10 (use_lockfile).",
+  "test_framework": "Go: go test (evaluation-service/handlers_test.go com miniredis, sqs_test.go). Python: unittest executado com pytest (analytics-service/test_app.py: define os.environ ANTES de 'import app'). Auth/flag/targeting nao tem testes (FEAT-003 cria).",
+  "build_command": "Go: go build ./... && go vet ./... (dentro de auth-service ou evaluation-service). Terraform: terraform -chdir=terraform init -backend=false && terraform -chdir=terraform validate.",
+  "test_command": "Go: go test ./... em auth-service e evaluation-service. Python: python -m pytest -q em flag-service, targeting-service, analytics-service (pip install -r requirements.txt pytest antes). Terraform: terraform -chdir=terraform fmt -check -recursive.",
+  "verification_instructions": "Nesta maquina NAO ha terraform, go, python (so stub da Store), docker, aws, helm; ha git, kubectl, winget. Tentar instalar com 'winget install --scope user' (Hashicorp.Terraform, GoLang.Go, Python.Python.3.12, AquaSecurity.Trivy, GolangCI.golangci-lint) ou baixar binarios para pasta temporaria fora do repo. Se nao for possivel, registrar em findings 'nao verificado localmente' e nunca declarar que passou. Validar YAML com yaml.safe_load_all (PyYAML) quando houver Python.",
+  "snapshot_or_generated_files": "terraform/.terraform.lock.hcl e gerado por 'terraform init' (pode ficar no repo). terraform/.terraform/ e *.tfstate ficam no .gitignore. go.sum muda ao atualizar x/crypto.",
+  "environment_constraints": "Windows + PowerShell. Nao usar 'cd' nem Select-String nos comandos (regras de negacao do usuario): usar o parametro cwd e outras ferramentas. NUNCA git commit, git push ou alterar remotes. NUNCA terraform apply/destroy nem criar recursos AWS. Sem credenciais AWS. AWS Academy: sem criar IAM (usar data aws_iam_role LabRole), regiao us-east-1, sem NAT (custo). Responder e documentar em pt-BR.",
+  "contribution_requirements": "Seguir convencoes do repo: comentarios e mensagens em portugues, YAML com 2 espacos, Dockerfiles ja nao-root (10001). Sem refatoracoes nao pedidas e sem mudar comportamento dos servicos. Nada de segredo real ou senha em texto puro no Git.",
+  "key_patterns": "Servicos expoem /health e /ready. Secrets K8s referenciados por secretKeyRef (auth-secrets: DATABASE_URL, MASTER_KEY; flag-secrets, targeting-secrets: DATABASE_URL; evaluation-secrets: REDIS_URL). Nova convencao Fase 3: evaluation-api-key (SERVICE_API_KEY) criado por Job PostSync do ArgoCD; ConfigMap togglemaster-infra (AWS_SQS_URL) criado pelo Terraform; namespace togglemaster criado pelo Terraform. ECR: togglemaster/<svc>. Tag de imagem: v1.0.0-<sha7>. Auth: POST /admin/keys com Bearer MASTER_KEY retorna {name,key,message}; GET /validate com Bearer chave.",
+  "relevant_files": [
+    ".agents/tasks/fase3/plan.md (decisoes D1 a D4 e itens 1 a 11: fonte principal)",
+    ".agents/tasks/analise-fase3.md",
+    "kubernetes/**/*.yaml (origem do gitops/)",
+    "local/init-service-key.py (modelo do Job de chave)",
+    "local/init-dynamodb.py, local/elasticmq.conf (schema DynamoDB e parametros SQS)",
+    "auth-service/handlers.go, key.go, main.go, go.mod, Dockerfile",
+    "flag-service/app.py, targeting-service/app.py, analytics-service/test_app.py (molde de testes)",
+    "*/db/init.sql",
+    "README.md, .gitignore, compose.yml"
+  ],
+  "directory_structure": "auth-service/ flag-service/ targeting-service/ evaluation-service/ analytics-service/ (codigo+Dockerfile), kubernetes/ (Fase 2, legado, nao apagar), local/ e scripts/ (ambiente local), NOVOS: terraform/ (modules/{vpc,eks,rds,elasticache,dynamodb,sqs,ecr,k8s-bootstrap,addons}, scripts/), gitops/{auth,flag,targeting,evaluation,analytics,shared}, argocd/, .github/workflows/, docs/fase3/."
+}

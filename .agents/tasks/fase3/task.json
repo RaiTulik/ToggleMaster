@@ -1,0 +1,7 @@
+{
+  "task_id": "fase3",
+  "task_description": "Fase 3 do ToggleMaster: Terraform modular (AWS Academy), CI GitHub Actions para os 5 servicos, GitOps com ArgoCD, segredos sem texto puro no Git, testes minimos para auth/flag/targeting, documentacao em pt-BR. Sem commit e sem push.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

@@ -357,7 +357,7 @@ Esse procedimento não faz parte da operação normal.
 
 ## Arquitetura AWS — Fase 2
 
-A implantação foi realizada na região `us-east-1` em ambiente **AWS Academy**, com recursos configurados no laboratório e manifests Kubernetes versionados em `kubernetes/`.
+A implantação foi realizada na região `us-east-1` em ambiente **AWS Academy**, com recursos configurados no laboratório e manifests Kubernetes versionados em `kubernetes/`. Na Fase 3 a infraestrutura passa a ser declarada em `terraform/` e os manifests em `gitops/` (ver [docs/fase3/README.md](docs/fase3/README.md)).
 
 | Camada | Recurso | Uso |
 |---|---|---|
@@ -431,48 +431,37 @@ O Ingress `togglemaster-ingress`, com classe `nginx`, publica **apenas** o camin
 
 ### Secrets e cuidados de segurança
 
-**Os valores de Secrets não são versionados.** Antes de aplicar os Deployments, é necessário criar no namespace `togglemaster`:
+**Os valores de Secrets não são versionados.** Na Fase 3, o Terraform gera as senhas (`random_password`) e cria os Secrets no namespace `togglemaster`; o Secret `evaluation-api-key` é criado por um Job PostSync do ArgoCD. Não é necessário criar Secrets manualmente. Os detalhes e as justificativas estão em [docs/fase3/README.md](docs/fase3/README.md).
 
-| Secret | Chaves exigidas |
-|---|---|
-| `auth-secrets` | `DATABASE_URL`, `MASTER_KEY` |
-| `flag-secrets` | `DATABASE_URL` |
-| `targeting-secrets` | `DATABASE_URL` |
-| `evaluation-secrets` | `REDIS_URL`, `SERVICE_API_KEY` |
+| Secret | Chaves | Quem cria |
+|---|---|---|
+| `auth-secrets` | `DATABASE_URL`, `MASTER_KEY` | Terraform |
+| `flag-secrets` | `DATABASE_URL` | Terraform |
+| `targeting-secrets` | `DATABASE_URL` | Terraform |
+| `evaluation-secrets` | `REDIS_URL` | Terraform |
+| `evaluation-api-key` | `SERVICE_API_KEY` | Job PostSync do ArgoCD |
 
-`DATABASE_URL` contém a string de conexão de cada RDS, `REDIS_URL` aponta para o ElastiCache e `SERVICE_API_KEY` deve corresponder a uma chave válida no Auth. Não publique senhas, tokens, chaves nem manifests de Secrets com valores reais. Crie os Secrets com um método seguro apropriado ao ambiente antes de executar os manifests. A chave da aplicação e os dados iniciais dos bancos também precisam ser preparados para uma nova implantação.
+Não publique senhas, tokens, chaves nem manifests de Secrets com valores reais.
 
-As imagens ECR e a URL SQS dos manifests contêm o ID de conta do laboratório. **Para reproduzir em outra conta AWS, altere essas referências**, além dos endpoints dos serviços gerenciados, credenciais e políticas de rede.
+### Implantação e verificação (Fase 3)
 
-### Implantação e verificação
+A implantação completa (infraestrutura, Secrets, tabelas dos bancos, ingress, ArgoCD) é feita com Terraform e GitOps. O passo a passo para iniciantes está em **[docs/fase3/README.md](docs/fase3/README.md)**. Resumo dos arquivos:
 
-Pré-requisitos para uma implantação equivalente: AWS CLI autenticado e autorizado, `kubectl` configurado para o cluster EKS, imagens publicadas no ECR, três RDS acessíveis pelos pods, ElastiCache, fila SQS/DLQ, tabela DynamoDB, controlador NGINX Ingress e Metrics Server instalados, além de Secrets e dados iniciais preparados.
+- `terraform/`: infraestrutura no AWS Academy.
+- `gitops/` e `argocd/`: manifestos observados pelo ArgoCD.
+- `.github/workflows/`: CI de cada serviço (testes, lint, SCA/SAST, imagem, ECR e atualização do `gitops/`).
+- [docs/fase3/seguranca-sast.md](docs/fase3/seguranca-sast.md) e [docs/fase3/testes.md](docs/fase3/testes.md).
 
-Exemplo de conexão e inspeção do cluster existente:
+A pasta `kubernetes/` é o legado da Fase 2 e não é mais o fluxo principal. A fonte de verdade passou a ser `gitops/`.
+
+Exemplo de conexão e inspeção do cluster:
 
 ```powershell
-aws eks update-kubeconfig --region us-east-1 --name togglemaster-eks --profile academy
+aws eks update-kubeconfig --region us-east-1 --name togglemaster
 kubectl get nodes
 kubectl get pods -n togglemaster
 kubectl get deployments,services,ingress,hpa -n togglemaster
 ```
-
-Com todas as dependências provisionadas e os Secrets criados, os manifests podem ser aplicados na ordem abaixo:
-
-```powershell
-kubectl apply -f kubernetes/namespace.yaml
-kubectl apply -f kubernetes/shared/configmap.yaml
-kubectl apply -f kubernetes/auth/
-kubectl apply -f kubernetes/flag/
-kubectl apply -f kubernetes/targeting/
-kubectl apply -f kubernetes/evaluation/
-kubectl apply -f kubernetes/analytics/
-kubectl apply -f kubernetes/ingress.yaml
-kubectl get pods -n togglemaster
-kubectl get hpa -n togglemaster
-```
-
-**Atenção:** os comandos acima **não criam** EKS, ECR, RDS, ElastiCache, SQS, DynamoDB, NGINX Ingress Controller, Metrics Server ou Secrets. Esses componentes precisam existir antes. A infraestrutura foi configurada no AWS Academy e não está integralmente declarada como IaC neste repositório.
 
 Para consultar o endereço do Ingress:
 
@@ -520,9 +509,7 @@ Os recursos gerenciados, o balanceador e os nós EC2 podem gerar custos enquanto
 
 ### Recursos não implementados e possíveis evoluções
 
-A implantação realizada **não inclui** GitOps operacional com Argo CD, External Secrets Operator nem escalonamento por tamanho de fila com KEDA. Esses itens foram considerados como possíveis evoluções, mas não são apresentados como concluídos. Também não há provisionamento integral da infraestrutura por Terraform ou CloudFormation neste repositório.
-
-Repositório reservado para eventual evolução de GitOps: https://github.com/RaiTulik/ToggleMaster-GitOps
+A Fase 3 adiciona Terraform, CI com GitHub Actions e GitOps com ArgoCD no mesmo repositório (ver [docs/fase3/README.md](docs/fase3/README.md)). A Fase 3 **não inclui** External Secrets Operator nem escalonamento por tamanho de fila com KEDA; esses itens continuam como possíveis evoluções. Os resultados da Fase 3 em AWS ainda dependem da execução do `terraform apply` e do CI por quem usa o laboratório.
 
 ### Entregáveis acadêmicos
 

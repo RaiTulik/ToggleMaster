@@ -1,0 +1,22 @@
+# Application do ArgoCD para analytics-service. O repoURL e um placeholder:
+# o Terraform o substitui por var.gitops_repo_url (veja argocd/README.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: analytics-service
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git
+    targetRevision: main
+    path: gitops/analytics
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: togglemaster
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
